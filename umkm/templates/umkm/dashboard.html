@@ -1,0 +1,298 @@
+{% extends 'umkm/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<h1 class="h3 mb-1">Dashboard Analisis UMKM Coffee Shop Kota Depok</h1>
+<p class="text-muted">Sebaran, harga, popularitas, dan klaster coffee shop per kecamatan.</p>
+
+<form method="get" class="card card-body mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small" for="kecamatan">Kecamatan</label>
+      <select id="kecamatan" name="kecamatan" class="form-select">
+        <option value="">Semua kecamatan</option>
+        {% for k in list_kecamatan %}
+        <option value="{{ k.id }}" {% if request.GET.kecamatan == k.id|stringformat:'d' %}selected{% endif %}>{{ k.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small" for="kategori">Kategori / Afiliasi</label>
+      <select id="kategori" name="kategori" class="form-select">
+        <option value="">Semua</option>
+        {% for k in list_kategori %}
+        <option value="{{ k.id }}" {% if request.GET.kategori == k.id|stringformat:'d' %}selected{% endif %}>{{ k.nama }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small" for="harga">Kategori Harga</label>
+      <select id="harga" name="harga" class="form-select">
+        <option value="">Semua</option>
+        {% for nilai, label in list_harga %}
+        <option value="{{ nilai }}" {% if request.GET.harga == nilai|stringformat:'d' %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small" for="klaster">Klaster</label>
+      <select id="klaster" name="klaster" class="form-select">
+        <option value="">Semua</option>
+        <option value="2" {% if request.GET.klaster == '2' %}selected{% endif %}>Populer</option>
+        <option value="1" {% if request.GET.klaster == '1' %}selected{% endif %}>Berkembang</option>
+        <option value="0" {% if request.GET.klaster == '0' %}selected{% endif %}>Rating Rendah</option>
+      </select>
+    </div>
+    <div class="col-md-1">
+      <label class="form-label small" for="online">Online</label>
+      <select id="online" name="online" class="form-select">
+        <option value="">Semua</option>
+        <option value="1" {% if request.GET.online == '1' %}selected{% endif %}>Ya</option>
+        <option value="0" {% if request.GET.online == '0' %}selected{% endif %}>Tidak</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button class="btn btn-dark flex-fill">Terapkan</button>
+      <a class="btn btn-outline-secondary" href="{% url 'dashboard' %}">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-2"><div class="card kartu card-body"><div class="angka">{{ jumlah }}</div><div class="ket">Coffee shop terdata</div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kartu card-body"><div class="angka">{{ rata_rating|floatformat:2 }}</div><div class="ket">Rata-rata rating</div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kartu card-body"><div class="angka">{{ total_review|intcomma }}</div><div class="ket">Total review</div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kartu card-body"><div class="angka">{{ persen_online|floatformat:0 }}%</div><div class="ket">Bisa order online</div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kartu card-body"><div class="angka">{{ jumlah_kecamatan }}</div><div class="ket">Kecamatan tercakup</div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kartu card-body"><div class="angka fs-5">{{ kecamatan_terbanyak }}</div><div class="ket">Kecamatan terbanyak</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header">Peta Sebaran Coffee Shop</div>
+      <div class="card-body p-2"><div id="peta"></div></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Jumlah Coffee Shop per Kecamatan</div>
+      <div class="card-body"><canvas id="grafik-kecamatan" height="400"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6 col-xl-3">
+    <div class="card h-100"><div class="card-header">Kategori Harga</div>
+      <div class="card-body"><canvas id="grafik-harga"></canvas></div></div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="card h-100"><div class="card-header">Lokasi Tepi Jalan</div>
+      <div class="card-body"><canvas id="grafik-jalan" height="260"></canvas></div></div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="card h-100"><div class="card-header">Rata-rata Rating per Kecamatan</div>
+      <div class="card-body"><canvas id="grafik-rating" height="260"></canvas></div></div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="card h-100"><div class="card-header">Afiliasi / Franchise</div>
+      <div class="card-body"><canvas id="grafik-kategori"></canvas></div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Klaster Popularitas (K-Means)</div>
+      <div class="card-body">
+        <table class="table table-sm">
+          <thead><tr><th>Klaster</th><th class="text-end">Jumlah</th><th class="text-end">Rata-rata Rating</th><th class="text-end">Rata-rata Review</th></tr></thead>
+          <tbody>
+            {% for k in per_klaster %}
+            <tr>
+              <td><span class="badge klaster-{{ k.klaster }}">{{ k.label_klaster }}</span></td>
+              <td class="text-end">{{ k.jumlah }}</td>
+              <td class="text-end">{{ k.rating|floatformat:2 }}</td>
+              <td class="text-end">{{ k.review|floatformat:0|intcomma }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-muted">Tidak ada data.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="small text-muted mb-0">Klaster dihitung dari rating dan jumlah review. Populer = review paling banyak,
+          Berkembang = rating bagus tapi review masih sedikit, Rating Rendah = rating jauh di bawah rata-rata.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between">
+        10 Coffee Shop dengan Review Terbanyak
+        <a href="{% url 'umkm_list' %}?{{ request.GET.urlencode }}" class="small">Kelola data</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover table-sm mb-0">
+          <thead class="table-light"><tr><th>Nama</th><th>Kecamatan</th><th>Harga</th><th class="text-end">Rating</th><th class="text-end">Review</th></tr></thead>
+          <tbody>
+            {% for u in teratas %}
+            <tr>
+              <td>{{ u.nama }}</td>
+              <td>{{ u.kecamatan }}</td>
+              <td class="small">{{ u.get_kategori_harga_display }}</td>
+              <td class="text-end">{{ u.rating|default:'-' }}</td>
+              <td class="text-end">{{ u.jml_review|intcomma }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-muted p-3">Tidak ada data.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ data_peta|json_script:"data-peta" }}
+{% endblock %}
+
+{% block script %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const data = JSON.parse(document.getElementById('data-peta').textContent);
+
+  const warnaHarga = {1: '#2a9d8f', 2: '#e9c46a', 3: '#f4a261', 4: '#9b2226'};
+  const namaHarga = {1: '< Rp15rb', 2: 'Rp15-25rb', 3: 'Rp25-50rb', 4: '> Rp50rb'};
+  const warnaKlaster = {0: '#adb5bd', 1: '#4d7ea8', 2: '#d62828'};
+  const namaKlaster = {2: 'Populer', 1: 'Berkembang', 0: 'Rating Rendah'};
+  const namaJalan = {1: 'Raya Utama', 2: 'Penghubung', 3: 'Lokal', 4: 'Perumahan', 5: 'Gang', 6: 'Dalam Gedung'};
+
+  // ===== PETA =====
+  const jalan = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: '© Esri, OpenStreetMap contributors'
+  });
+  const satelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: '© Esri'
+  });
+  const map = L.map('peta', {layers: [jalan]}).setView([-6.39, 106.81], 12);
+
+  function isiPopup(t) {
+    return `<b>${t.nama}</b><br>
+      ${t.kecamatan} - ${t.kategori}<br>
+      Rating: ${t.rating ?? '-'} (${t.review} review)<br>
+      Harga: ${t.harga_label}<br>
+      Jalan: ${t.jalan}<br>
+      Order online: ${t.online ? 'Ya' : 'Tidak'}<br>
+      Klaster: ${t.label_klaster}<br>
+      <a href="/umkm/${t.id}/ubah/">Ubah data</a>`;
+  }
+
+  const layerHarga = L.layerGroup();
+  const layerKlaster = L.layerGroup();
+  data.titik.forEach(t => {
+    L.circleMarker([t.lat, t.lon], {radius: 6, color: '#fff', weight: 1, fillColor: warnaHarga[t.harga], fillOpacity: 0.9})
+      .bindPopup(isiPopup(t)).addTo(layerHarga);
+    L.circleMarker([t.lat, t.lon], {radius: 4 + t.klaster * 2, color: '#fff', weight: 1, fillColor: warnaKlaster[t.klaster], fillOpacity: 0.85})
+      .bindPopup(isiPopup(t)).addTo(layerKlaster);
+  });
+
+  const layerKecamatan = L.layerGroup();
+  data.per_kecamatan.forEach(k => {
+    L.circleMarker([k.kecamatan__latitude, k.kecamatan__longitude], {
+      radius: 6 + Math.sqrt(k.jumlah) * 4, color: '#3b2a20', weight: 2, fillColor: '#8a5a3b', fillOpacity: 0.45
+    })
+      .bindTooltip(`${k.kecamatan__name}: ${k.jumlah}`, {permanent: true, direction: 'center'})
+      .bindPopup(`<b>Kec. ${k.kecamatan__name}</b><br>${k.jumlah} coffee shop<br>Rata-rata rating: ${k.rating.toFixed(2)}`)
+      .addTo(layerKecamatan);
+  });
+
+  layerHarga.addTo(map);
+  L.control.layers(
+    {'Peta Jalan': jalan, 'Citra Satelit': satelit},
+    {'Titik UMKM (warna = harga)': layerHarga, 'Titik UMKM (warna = klaster)': layerKlaster, 'Jumlah per Kecamatan': layerKecamatan},
+    {collapsed: false}
+  ).addTo(map);
+  L.control.scale({imperial: false}).addTo(map);
+
+  const legenda = L.control({position: 'bottomleft'});
+  legenda.onAdd = function () {
+    this.div = L.DomUtil.create('div', 'legenda');
+    this.update();
+    return this.div;
+  };
+  legenda.update = function () {
+    let html = '';
+    if (map.hasLayer(layerHarga)) {
+      html += '<b>Kategori harga</b><br>';
+      for (const k in namaHarga) html += `<i style="background:${warnaHarga[k]}"></i>${namaHarga[k]}<br>`;
+    }
+    if (map.hasLayer(layerKlaster)) {
+      html += '<b>Klaster</b><br>';
+      for (const k of [2, 1, 0]) html += `<i style="background:${warnaKlaster[k]}"></i>${namaKlaster[k]}<br>`;
+    }
+    if (map.hasLayer(layerKecamatan)) {
+      html += '<i style="background:#8a5a3b"></i>Lingkaran = jumlah per kecamatan';
+    }
+    this.div.innerHTML = html || 'Pilih layer di kanan atas';
+  };
+  legenda.addTo(map);
+  map.on('overlayadd overlayremove', () => legenda.update());
+
+  if (data.titik.length > 0) {
+    map.fitBounds(data.titik.map(t => [t.lat, t.lon]), {padding: [20, 20], maxZoom: 15});
+  }
+
+  // ===== GRAFIK =====
+  const opsiBar = {indexAxis: 'y', plugins: {legend: {display: false}}, scales: {x: {beginAtZero: true}}};
+
+  new Chart('grafik-kecamatan', {
+    type: 'bar',
+    data: {
+      labels: data.per_kecamatan.map(k => k.kecamatan__name),
+      datasets: [{data: data.per_kecamatan.map(k => k.jumlah), backgroundColor: '#8a5a3b'}]
+    },
+    options: opsiBar
+  });
+
+  new Chart('grafik-harga', {
+    type: 'doughnut',
+    data: {
+      labels: data.per_harga.map(h => namaHarga[h.kategori_harga]),
+      datasets: [{data: data.per_harga.map(h => h.jumlah), backgroundColor: data.per_harga.map(h => warnaHarga[h.kategori_harga])}]
+    },
+    options: {plugins: {legend: {position: 'bottom'}}}
+  });
+
+  new Chart('grafik-jalan', {
+    type: 'bar',
+    data: {
+      labels: data.per_jalan.map(j => namaJalan[j.lokasi_jalan]),
+      datasets: [{data: data.per_jalan.map(j => j.jumlah), backgroundColor: '#4d7ea8'}]
+    },
+    options: opsiBar
+  });
+
+  const urutRating = [...data.per_kecamatan].sort((a, b) => b.rating - a.rating);
+  new Chart('grafik-rating', {
+    type: 'bar',
+    data: {
+      labels: urutRating.map(k => k.kecamatan__name),
+      datasets: [{data: urutRating.map(k => k.rating.toFixed(2)), backgroundColor: '#e9c46a'}]
+    },
+    options: {indexAxis: 'y', plugins: {legend: {display: false}}, scales: {x: {min: 3.5, max: 5}}}
+  });
+
+  new Chart('grafik-kategori', {
+    type: 'doughnut',
+    data: {
+      labels: data.per_kategori.map(k => k.kategori_umkm__nama),
+      datasets: [{
+        data: data.per_kategori.map(k => k.jumlah),
+        backgroundColor: ['#3b2a20', '#8a5a3b', '#c08552', '#e9c46a', '#2a9d8f', '#4d7ea8', '#9b2226', '#adb5bd']
+      }]
+    },
+    options: {plugins: {legend: {position: 'bottom'}}}
+  });
+</script>
+{% endblock %}

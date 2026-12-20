@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+node_modules/
+presentasi/_build/
+laporan/_build/
+.env

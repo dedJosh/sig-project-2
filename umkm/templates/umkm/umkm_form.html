@@ -1,0 +1,68 @@
+{% extends 'umkm/base.html' %}
+{% block title %}{% if umkm %}Ubah{% else %}Tambah{% endif %} UMKM{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">{% if umkm %}Ubah Data: {{ umkm.nama }}{% else %}Tambah Coffee Shop{% endif %}</h1>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card card-body">
+      <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label|capfirst }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+        <button class="btn btn-dark">Simpan</button>
+        <a href="{% url 'umkm_list' %}" class="btn btn-outline-secondary">Batal</a>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">Klik peta untuk mengisi latitude dan longitude</div>
+      <div class="card-body p-2"><div id="peta"></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+  const lat = document.getElementById('id_latitude');
+  const lon = document.getElementById('id_longitude');
+
+  const map = L.map('peta').setView([-6.39, 106.81], 12);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: '© Esri, OpenStreetMap contributors'
+  }).addTo(map);
+
+  let marker = null;
+  function pasangMarker(latlng) {
+    if (marker) {
+      marker.setLatLng(latlng);
+    } else {
+      marker = L.marker(latlng, {draggable: true}).addTo(map);
+      marker.on('dragend', () => isiKoordinat(marker.getLatLng()));
+    }
+  }
+  function isiKoordinat(latlng) {
+    lat.value = latlng.lat.toFixed(7);
+    lon.value = latlng.lng.toFixed(7);
+  }
+
+  map.on('click', e => {
+    pasangMarker(e.latlng);
+    isiKoordinat(e.latlng);
+  });
+
+  // kalau sedang ubah data, tampilkan lokasi lama
+  if (lat.value && lon.value) {
+    pasangMarker([lat.value, lon.value]);
+    map.setView([lat.value, lon.value], 15);
+  }
+</script>
+{% endblock %}
