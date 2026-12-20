@@ -38,6 +38,8 @@ jalan isian bebas dipetakan ke 6 kategori. 2 UMKM tanpa kecamatan diisi dengan p
 
 ## Online gratis di PythonAnywhere
 
+Versi online: https://joshua123.pythonanywhere.com
+
 GitHub Pages hanya bisa menampilkan HTML statis, jadi tidak bisa menjalankan Django + database.
 PythonAnywhere (akun gratis "Beginner") bisa menjalankan Django dengan SQLite, termasuk CRUD.
 Ganti `USERNAME` dengan username PythonAnywhere kalian.
@@ -83,4 +85,4 @@ Ganti `USERNAME` dengan username PythonAnywhere kalian.
 5. Klik **Reload**, lalu buka `https://USERNAME.pythonanywhere.com`.
 
 Kalau ada perubahan kode: di Bash PythonAnywhere jalankan `cd sig-project-2 && git pull`, lalu klik **Reload**.
-Akun gratis harus menekan tombol "Run until 3 months from today" di tab Web paling tidak sekali tiap 3 bulan.
+Akun gratis harus login dan menekan tombol "Run until 1 month from today" di tab Web paling tidak sekali sebulan.
